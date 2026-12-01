@@ -54,7 +54,8 @@ export function useSyncProfile() {
   const photo = user?.photoURL ?? null
 
   useEffect(() => {
-    if (!user || !p.ready || !progress.isSuccess) return
+    // Sem email confirmado as regras recusam o perfil: a conta não entra no ranking.
+    if (!user || !user.emailVerified || !p.ready || !progress.isSuccess) return
     const stats: ProfileStats = {
       pct: p.checklists.pct,
       done: p.checklists.done,
@@ -80,7 +81,7 @@ export function useSyncProfile() {
       })
     }, 1500)
     return () => clearTimeout(timer)
-  }, [user, name, photo, p, progress.isSuccess])
+  }, [user, user?.emailVerified, name, photo, p, progress.isSuccess])
 }
 
 /** Todos os perfis, ao vivo. */
@@ -104,5 +105,28 @@ export function useLeaderboard() {
       ),
     [],
   )
+  useSyncSummary(state.loading ? null : state.profiles)
   return state
+}
+
+
+/** Atualiza o resumo público (stats/ranking) quando os números mudam. */
+function useSyncSummary(profiles: PublicProfile[] | null) {
+  const { user } = useAuth()
+  const lastSent = useRef('')
+  useEffect(() => {
+    if (!profiles || !user?.emailVerified) return
+    const pcts = profiles.map((p) => p.stats?.pct ?? 0)
+    const summary = {
+      players: profiles.length,
+      leaderPct: pcts.length ? Math.max(...pcts) : 0,
+      avgPct: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0,
+    }
+    const key = JSON.stringify(summary)
+    if (key === lastSent.current) return
+    lastSent.current = key
+    setDoc(doc(db, 'stats', 'ranking'), { ...summary, updated_at: new Date().toISOString() }).catch(() => {
+      lastSent.current = ''
+    })
+  }, [profiles, user, user?.emailVerified])
 }

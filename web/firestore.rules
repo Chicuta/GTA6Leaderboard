@@ -13,11 +13,20 @@ service cloud.firestore {
     }
 
     // Perfil público do ranking: nome, foto e números de progresso (sem as marcações em si).
-    // Qualquer conta logada lê; cada conta só grava o próprio.
+    // Qualquer conta logada lê; cada conta só grava o próprio, e só com email confirmado
+    // (contas Google já vêm confirmadas) — evita encher o ranking de contas falsas.
     match /profiles/{uid} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid && validProfile();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true && validProfile();
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Resumo do ranking para a tela de login (sem nomes): leitura pública.
+    // Gravado pelo app de quem abre o ranking.
+    match /stats/ranking {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email_verified == true && validSummary();
     }
 
     // Feed de novidades/patches: leitura pública, escrita só pelo servidor (Admin SDK).
@@ -35,6 +44,15 @@ service cloud.firestore {
           'markers', 'favorites', 'garage', 'arsenal', 'pins', 'seen', 'got', 'mapcats', 'cheats'
         ])
         && (!('updated_at' in d) || d.updated_at is string);
+    }
+
+    function validSummary() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['players', 'leaderPct', 'avgPct', 'updated_at'])
+        && d.players is int && d.players >= 0 && d.players <= 100000
+        && d.leaderPct is int && d.leaderPct >= 0 && d.leaderPct <= 100
+        && d.avgPct is int && d.avgPct >= 0 && d.avgPct <= 100
+        && d.updated_at is string;
     }
 
     function validProfile() {

@@ -16,6 +16,7 @@ import { GlobalSearch } from './GlobalSearch'
 import { Chips } from './ui'
 import { AccountMenu } from './AccountMenu'
 import { useSyncProfile } from './profiles'
+import { VerifyEmailBanner } from './VerifyEmailBanner'
 
 // O Leaflet só é baixado quando a aba do mapa é aberta.
 const MapTab = lazy(() => import('./MapTab'))
@@ -99,6 +100,8 @@ export default function Gta6() {
             {!meta.isError && <GlobalSearch />}
             <AccountMenu />
           </header>
+
+          <VerifyEmailBanner />
 
           <Tabs value={tab} onValueChange={(value) => go(value as Gta6Tab)}>
             {/* Celular: 6 abas com ícone, todas visíveis sem rolagem. */}

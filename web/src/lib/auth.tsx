@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   getRedirectResult,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -26,10 +27,34 @@ interface AuthContextValue {
   resetPassword: (email: string) => Promise<void>
   /** Muda o nome mostrado no ranking. */
   updateName: (name: string) => Promise<void>
+  /** Reenvia o link de confirmação do email. */
+  sendVerification: () => Promise<void>
+  /** Recarrega a conta (ex.: depois de confirmar o email). Devolve se o email está confirmado. */
+  refreshUser: () => Promise<boolean>
   logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+/** Em qual campo do formulário de login o erro aparece (null = mensagem geral). */
+// eslint-disable-next-line react/only-export-components
+export function loginErrorField(err: unknown): 'email' | 'password' | null {
+  if (!(err instanceof FirebaseError)) return null
+  switch (err.code) {
+    case 'auth/invalid-email':
+    case 'auth/email-already-in-use':
+    case 'auth/missing-email':
+      return 'email'
+    case 'auth/missing-password':
+    case 'auth/weak-password':
+    case 'auth/password-does-not-meet-requirements':
+      return 'password'
+  }
+  return null
+}
+
+/** Link do email volta para o app (domínio precisa estar autorizado no Firebase Auth). */
+const continueUrl = () => ({ url: `${window.location.origin}/` })
 
 // eslint-disable-next-line react/only-export-components
 export function loginErrorMessage(err: unknown): string {
@@ -107,6 +132,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await updateProfile(created, { displayName })
       setProfileVersion((v) => v + 1)
     }
+    // Confirmação do email: sem ela a conta usa o app, mas não aparece no ranking.
+    auth.languageCode = 'pt-BR'
+    await sendEmailVerification(created, continueUrl()).catch(() => {})
+  }
+
+  async function sendVerification() {
+    if (!auth.currentUser) return
+    auth.languageCode = 'pt-BR'
+    await sendEmailVerification(auth.currentUser, continueUrl())
+  }
+
+  async function refreshUser() {
+    const u = auth.currentUser
+    if (!u) return false
+    await u.reload()
+    // Token novo, para as regras do Firestore enxergarem email_verified = true.
+    await u.getIdToken(true)
+    setProfileVersion((v) => v + 1)
+    return u.emailVerified
   }
 
   async function updateName(name: string) {
@@ -117,12 +161,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function resetPassword(email: string) {
     auth.languageCode = 'pt-BR'
-    await sendPasswordResetEmail(auth, email.trim())
+    await sendPasswordResetEmail(auth, email.trim(), continueUrl())
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, loginWithGoogle, loginWithEmail, signUpWithEmail, resetPassword, updateName, logout: () => signOut(auth) }}
+      value={{ user, loading, loginWithGoogle, loginWithEmail, signUpWithEmail, resetPassword, updateName, sendVerification, refreshUser, logout: () => signOut(auth) }}
     >
       {children}
     </AuthContext.Provider>
