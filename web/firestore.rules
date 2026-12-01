@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Leonida (app de progresso do GTA 6) — projeto Firebase separado do Fin.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Progresso: { lists: { <lista>: { <chave>: true } }, updated_at }
+    // Cada conta só lê e grava o próprio documento.
+    match /progress/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && validProgress();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Perfil público do ranking: nome, foto e números de progresso (sem as marcações em si).
+    // Qualquer conta logada lê; cada conta só grava o próprio.
+    match /profiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && validProfile();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Feed de novidades/patches: leitura pública, escrita só pelo servidor (Admin SDK).
+    match /meta/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    function validProgress() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['lists', 'updated_at'])
+        && d.lists is map
+        && d.lists.keys().hasOnly([
+          'weapons', 'vehicles', 'missions', 'collections', 'achievements', 'safes',
+          'markers', 'favorites', 'garage', 'arsenal', 'pins', 'seen', 'got', 'mapcats', 'cheats'
+        ])
+        && (!('updated_at' in d) || d.updated_at is string);
+    }
+
+    function validProfile() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'photo', 'stats', 'updated_at', 'joined_at'])
+        && d.name is string && d.name.size() <= 60
+        && (d.photo == null || (d.photo is string && d.photo.size() <= 1000))
+        && d.stats is map && d.stats.keys().size() <= 20
+        && d.updated_at is string
+        && (!('joined_at' in d) || d.joined_at is string);
+    }
+  }
+}

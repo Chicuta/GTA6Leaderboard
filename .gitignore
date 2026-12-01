@@ -1,0 +1,103 @@
+# =============================================================================
+# Leonida — .gitignore (repositório público)
+# Regra geral: nada de chaves, logs, caches, builds ou dados extraídos de terceiros.
+# =============================================================================
+
+# --- Segredos e configuração local -------------------------------------------
+# Config do Firebase de cada ambiente (modelo em web/.env.example)
+.env
+.env.*
+!.env.example
+*.local
+# Chaves de conta de serviço / credenciais do Google Cloud
+*serviceAccount*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+credentials*.json
+client_secret*.json
+gcloud-key*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+# Tokens e configs pessoais de ferramentas
+.npmrc
+.yarnrc
+.netrc
+.secrets
+secrets/
+
+# --- Firebase -----------------------------------------------------------------
+.firebase/
+firebase-debug.log*
+firebase-debug.*.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+storage-debug.log*
+# Dados exportados dos emuladores (podem conter contas e progresso de teste)
+emulator-data/
+firebase-export-*/
+# Backups do Auth exportados (`firebase auth:export`)
+*auth-export*.json
+au.json
+
+# --- Dependências e builds ----------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+build/
+dev-dist/
+.vite/
+*.tsbuildinfo
+coverage/
+.cache/
+.eslintcache
+.oxlintcache
+
+# --- Dados do jogo (extraídos do MetaForge, uso pessoal — não redistribuir) ---
+# Gere localmente: cd gta6-extractor && npm run extract && npm run build:web
+gta6-extractor/data/
+web/public/gta6/*.json
+/map.png
+
+# --- Logs ---------------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# --- Editores, SO e ferramentas ----------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+# Configuração pessoal do Claude Code (o launch.json do projeto pode ir)
+.claude/*
+!.claude/launch.json
+CLAUDE.local.md
+
+# --- Diversos -----------------------------------------------------------------
+*.tmp
+*.bak
+*.orig
+tmp/
+temp/
+
+# Id do projeto Firebase de quem publica (modelo em web/.firebaserc.example)
+.firebaserc

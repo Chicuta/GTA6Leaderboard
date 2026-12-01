@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "emulators",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location web; npx firebase emulators:start --only auth,firestore"],
+      "port": 4000
+    },
+    {
+      "name": "dev-emulator",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location web; $env:VITE_USE_EMULATOR='true'; npx vite --port 5173 --strictPort"],
+      "port": 5173
+    }
+  ]
+}

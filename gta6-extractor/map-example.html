@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mapa GTA 6 — exemplo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f14; font-family: system-ui, sans-serif; }
+  #map { position: absolute; inset: 0 0 0 260px; background: #0e2a3a; }
+  #side { position: absolute; inset: 0 auto 0 0; width: 260px; overflow: auto; color: #ddd; padding: 12px; box-sizing: border-box; }
+  #side h1 { font-size: 15px; margin: 0 0 8px; }
+  #side label { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 2px 0; cursor: pointer; }
+  #side small { color: #888; margin-left: auto; }
+  .popup img { width: 220px; border-radius: 6px; display: block; margin-bottom: 6px; }
+  .popup b { display: block; }
+  .popup span { color: #666; font-size: 12px; }
+  .dot { width: 14px; height: 14px; margin: 5px; border-radius: 50%; background: #f5a623; border: 2px solid #111; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div id="side"><h1>Categorias</h1><div id="cats"></div></div>
+<div id="map"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// Rode com um servidor estático na raiz do projeto (ex.: `npx serve .`)
+// para o fetch de ./data funcionar.
+
+// Tiles locais (se rodou --tiles) ou direto do CDN do MetaForge.
+const USE_LOCAL_TILES = false;
+const TILE_URL = USE_LOCAL_TILES
+  ? './data/tiles/leonida-day/{z}/{x}_{y}.webp'
+  : 'https://static.metaforge.app/gta-6/map/tiles/20261119/leonida-day/{z}/{x}_{y}.webp';
+const IMG = (p) => `https://static.metaforge.app/${p}`; // ou `./data/images/${p}`
+
+// Mesmo sistema de coordenadas do site: lat/lng são pixels do mapa
+// (0..44115), y para baixo. 44288 / 256 = 173 → zoom 0 = 1 tile.
+const CRS = L.extend({}, L.CRS.Simple, {
+  transformation: new L.Transformation(1 / 173, 0, 1 / 173, 0),
+});
+
+const map = L.map('map', { crs: CRS, minZoom: 0, maxZoom: 10, zoomSnap: 0.5 });
+const bounds = [[0, 0], [44115, 44115]];
+L.tileLayer(TILE_URL, { tileSize: 256, maxNativeZoom: 8, noWrap: true, bounds }).addTo(map);
+map.setView([22000, 17000], 2);
+
+Promise.all([
+  fetch('./data/map/markers.json').then((r) => r.json()),
+  fetch('./data/map/item-pins.json').then((r) => r.json()),
+  fetch('./data/lists/collections.json').then((r) => r.json()),
+  fetch('./data/lists/weapons-legendary.json').then((r) => r.json()),
+  fetch('./data/lists/vehicles-checklist.json').then((r) => r.json()),
+]).then(([markers, itemPins, ...lists]) => {
+  // id do marcador → item (para mostrar foto/descrição no popup)
+  const items = lists.flatMap((l) => l.items ?? []);
+  const bySlug = Object.fromEntries(items.map((i) => [i.slug, i]));
+  const itemByMarker = {};
+  for (const [slug, pins] of Object.entries(itemPins)) {
+    for (const p of pins) if (bySlug[slug]) itemByMarker[p.id] = bySlug[slug];
+  }
+
+  const layers = {};
+  for (const m of markers) {
+    const key = m.subcategory || m.category;
+    layers[key] ??= L.layerGroup();
+    // Algumas subcategorias não têm ícone no CDN → cai num ponto colorido.
+    const icon = L.divIcon({
+      className: '',
+      iconSize: [24, 24],
+      html: `<img src="${IMG(`gta-6/map-icons/${m.subcategory}.webp`)}" width="24" height="24"
+        onerror="this.outerHTML='<div class=dot></div>'">`,
+    });
+    const item = itemByMarker[m.id];
+    const html = `<div class="popup">
+      ${item?.icon ? `<img src="${IMG(item.icon)}" alt="">` : ''}
+      <b>${m.instanceName ?? key}</b>
+      <span>${m.category} · ${m.subcategory}</span>
+      ${item?.description ? `<p>${item.description}</p>` : ''}
+    </div>`;
+    L.marker([m.lat, m.lng], { icon }).bindPopup(html).addTo(layers[key]);
+  }
+
+  const cats = document.getElementById('cats');
+  Object.keys(layers).sort().forEach((key) => {
+    const on = ['unique-weapon', 'sculpture', 'flamingo'].includes(key);
+    if (on) layers[key].addTo(map);
+    const el = document.createElement('label');
+    el.innerHTML = `<input type="checkbox" ${on ? 'checked' : ''}> ${key} <small>${layers[key].getLayers().length}</small>`;
+    el.querySelector('input').onchange = (e) =>
+      e.target.checked ? layers[key].addTo(map) : layers[key].remove();
+    cats.appendChild(el);
+  });
+});
+</script>
+</body>
+</html>
