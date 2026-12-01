@@ -27,6 +27,7 @@ import {
   type Pin,
 } from './data'
 import { useGtaNav } from './nav'
+import { MissionNameEditor } from './MissionNameEditor'
 import { Chips, Empty, LoadingList, ProgressBar, SearchInput, Thumb } from './ui'
 
 const NO_ITEMS: ChecklistItem[] = []
@@ -70,7 +71,7 @@ export default function ChecklistsTab() {
       if (section !== 'all' && i.section !== section) return false
       if (filter === 'pendentes' && done.has(i.slug)) return false
       if (filter === 'feitos' && !done.has(i.slug)) return false
-      if (q && !norm(`${i.name} ${i.group ?? ''} ${i.sub ?? ''} ${i.code ?? ''}`).includes(q)) return false
+      if (q && !norm(`${i.name} ${i.nameEn ?? ''} ${i.group ?? ''} ${i.sub ?? ''} ${i.code ?? ''}`).includes(q)) return false
       return true
     })
     // Progresso do grupo considera o grupo inteiro, não só o que o filtro mostra.
@@ -375,7 +376,7 @@ function ItemRow({
               : list === 'safes'
                 ? `${item.kind === 'safe' ? 'Cofre' : humanize(item.kind ?? '')} · ${humanize(item.place ?? '')}`
                 : list === 'missions'
-                  ? missionSynopsis(item)
+                  ? [item.nameEn, missionSynopsis(item)].filter(Boolean).join(' · ')
                   : (item.sub ?? item.edition ?? '')}
           </span>
         </button>
@@ -423,6 +424,7 @@ function ItemRow({
               </Button>
             )}
           </div>
+          {list === 'missions' && <MissionNameEditor item={item} />}
           {onMarkUpTo && <p>“Marcar até aqui” marca esta e todas as missões da história antes dela.</p>}
           {start && <p>{start.label}.</p>}
           {!focus && list === 'missions' && (

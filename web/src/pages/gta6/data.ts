@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { deleteField, doc, getDoc, setDoc } from 'firebase/firestore'
 import { auth, db } from '@/lib/firebase'
+import { useMissionNames } from './missionNames'
 
 /**
  * Dados do módulo GTA 6.
@@ -19,7 +20,10 @@ export type Pin = [number, number, string | null]
 
 export interface ChecklistItem {
   slug: string
+  /** Missões: nome em português quando preenchido (ver useChecklists). */
   name: string
+  /** Missões: nome original em inglês, só quando `name` foi traduzido. */
+  nameEn?: string
   icon?: string
   group?: string
   sub?: string
@@ -152,7 +156,26 @@ function useStatic<T>(name: string) {
   })
 }
 
-export const useChecklists = () => useStatic<Checklists>('checklists')
+/**
+ * Checklists com o nome das missões em português, quando algum jogador já preencheu:
+ * `name` vira o nome em pt-BR e `nameEn` guarda o original (todas as telas e a busca
+ * passam a mostrar/achar pelos dois sem mudar nada nelas).
+ */
+export function useChecklists() {
+  const query = useStatic<Checklists>('checklists')
+  const names = useMissionNames()
+  const data = useMemo(() => {
+    if (!query.data || names.size === 0) return query.data
+    return {
+      ...query.data,
+      missions: query.data.missions.map((m) => {
+        const pt = names.get(m.slug)?.pt
+        return pt && pt !== m.name ? { ...m, name: pt, nameEn: m.name } : m
+      }),
+    }
+  }, [query.data, names])
+  return { ...query, data } as typeof query
+}
 export const useMarkers = () => useStatic<MarkersData>('markers')
 export const useZones = () => useStatic<Zone[]>('zones')
 export const useDatabase = () => useStatic<DatabaseData>('database')

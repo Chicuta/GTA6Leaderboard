@@ -65,7 +65,7 @@ function SearchBody({ onDone }: { onDone: () => void }) {
     if (checklists.data) {
       for (const list of CHECKLIST_ORDER) {
         for (const i of checklists.data[list]) {
-          if (!norm(`${i.name} ${i.group ?? ''} ${i.code ?? ''}`).includes(q)) continue
+          if (!norm(`${i.name} ${i.nameEn ?? ''} ${i.group ?? ''} ${i.code ?? ''}`).includes(q)) continue
           checklistHits.push({
             key: `${list}-${i.slug}`,
             name: i.name,

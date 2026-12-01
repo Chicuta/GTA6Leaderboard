@@ -29,6 +29,16 @@ service cloud.firestore {
       allow write: if request.auth != null && request.auth.token.email_verified == true && validSummary();
     }
 
+    // Nomes das missões em português (o jogo em pt-BR usa nomes diferentes do inglês e
+    // nenhuma fonte online tem a lista). Preenchidos pelos próprios jogadores no app:
+    // qualquer conta com email confirmado sugere ou corrige; fica registrado quem editou.
+    match /mission_names/{slug} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.token.email_verified == true
+        && slug.matches('^[A-Za-z0-9_-]{1,128}$') && validMissionName();
+      allow delete: if request.auth != null && request.auth.token.email_verified == true;
+    }
+
     // Feed de novidades/patches: leitura pública, escrita só pelo servidor (Admin SDK).
     match /meta/{docId} {
       allow read: if true;
@@ -44,6 +54,15 @@ service cloud.firestore {
           'markers', 'favorites', 'garage', 'arsenal', 'pins', 'seen', 'got', 'mapcats', 'cheats'
         ])
         && (!('updated_at' in d) || d.updated_at is string);
+    }
+
+    function validMissionName() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['pt', 'by', 'by_name', 'at'])
+        && d.pt is string && d.pt.size() >= 1 && d.pt.size() <= 80
+        && d.by == request.auth.uid
+        && d.by_name is string && d.by_name.size() <= 60
+        && d.at is string;
     }
 
     function validSummary() {
