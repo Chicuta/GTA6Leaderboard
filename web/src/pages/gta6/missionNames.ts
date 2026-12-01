@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { collection, deleteDoc, doc, onSnapshot, setDoc, type Unsubscribe } from 'firebase/firestore'
 import { auth, db } from '@/lib/firebase'
+import SUGGESTED from './missionNames.pt-BR.json'
 
 /**
  * Nomes das missões em português (coleção `mission_names/{slug}`), preenchidos pelos
@@ -49,10 +50,16 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** slug da missão → nome em português (só as que alguém já preencheu). */
+/** slug da missão → nome em português editado por algum jogador. */
 export const useMissionNames = () => useSyncExternalStore(subscribe, () => current, () => EMPTY)
 
-/** Grava (ou apaga, se vazio) o nome em português de uma missão. */
+/** Tradução sugerida (feita a partir do nome em inglês; pode não ser a oficial do jogo). */
+export const suggestedPtName = (slug: string): string | undefined => (SUGGESTED as Record<string, string>)[slug]
+
+/** Nome em português que o app mostra: edição de um jogador > tradução sugerida. */
+export const missionPtName = (slug: string, edited: Names) => edited.get(slug)?.pt ?? suggestedPtName(slug)
+
+/** Grava o nome em português de uma missão; vazio apaga a edição (volta pra tradução sugerida). */
 export async function saveMissionName(slug: string, pt: string) {
   const user = auth.currentUser
   if (!user) throw new Error('Sem login')

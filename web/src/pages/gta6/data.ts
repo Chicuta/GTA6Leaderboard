@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { deleteField, doc, getDoc, setDoc } from 'firebase/firestore'
 import { auth, db } from '@/lib/firebase'
-import { useMissionNames } from './missionNames'
+import { missionPtName, useMissionNames } from './missionNames'
 
 /**
  * Dados do módulo GTA 6.
@@ -157,19 +157,19 @@ function useStatic<T>(name: string) {
 }
 
 /**
- * Checklists com o nome das missões em português, quando algum jogador já preencheu:
- * `name` vira o nome em pt-BR e `nameEn` guarda o original (todas as telas e a busca
- * passam a mostrar/achar pelos dois sem mudar nada nelas).
+ * Checklists com o nome das missões em português: o que algum jogador editou no app
+ * tem prioridade; senão, a tradução sugerida (missionNames.pt-BR.json). `name` vira o
+ * nome em pt-BR e `nameEn` guarda o original — todas as telas e a busca usam os dois.
  */
 export function useChecklists() {
   const query = useStatic<Checklists>('checklists')
   const names = useMissionNames()
   const data = useMemo(() => {
-    if (!query.data || names.size === 0) return query.data
+    if (!query.data) return query.data
     return {
       ...query.data,
       missions: query.data.missions.map((m) => {
-        const pt = names.get(m.slug)?.pt
+        const pt = missionPtName(m.slug, names)
         return pt && pt !== m.name ? { ...m, name: pt, nameEn: m.name } : m
       }),
     }
